@@ -61,6 +61,35 @@ up to 30 seconds after binding for macOS to report the connected state.
 Verify the actual egress address separately. Repeat live acceptance for a
 new build, a changed provider or a new Claude version.
 
+## Claude Code privacy
+
+The launcher sets the Claude Code opt-outs for usage metrics, error reports,
+feedback submissions and surveys before starting the vendor CLI. It also
+turns off the user's OpenTelemetry export. Auto-update follows the user's
+existing setting. Disabling telemetry can affect Remote Control.
+
+Print the same policy as a settings JSON object. This works from the source
+tree or the installed launcher, including before terminal onboarding.
+
+```sh
+Tools/CLI/bin/claude --airlock-print-privacy-settings
+```
+
+Other entry points such as a direct CLI launch or a local Desktop Code
+session read Claude Code settings. Merge the exported keys into the existing
+user `env` object, or distribute them through the active managed settings
+source. Claude can override inherited variables when it loads settings.
+To check the exact values visible in a new Code session, run the following
+line **inside the terminal Claude session** after updating Airlock. The
+checker reports differing key names and exits 1 on a mismatch.
+
+```text
+! "$HOME/Library/Application Support/Deus Airlock/CLI/bin/claude" --airlock-check-privacy-env
+```
+
+In the source repository, `docs/claude-telemetry.md` describes Desktop Chat
+coverage, managed deployment and the loopback-only acceptance test.
+
 ## Update and roll back
 
 Run the same explicit setup command after installing an updated Airlock app
