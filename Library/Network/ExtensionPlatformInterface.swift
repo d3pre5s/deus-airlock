@@ -112,7 +112,7 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
                 }
             }
 
-            if !ipv4Address.isEmpty {
+            if autoRoute || !ipv4Address.isEmpty {
                 let ipv4Settings = NEIPv4Settings(addresses: ipv4Address, subnetMasks: ipv4Mask)
                 ipv4Settings.includedRoutes = ipv4Routes
                 ipv4Settings.excludedRoutes = ipv4ExcludeRoutes
@@ -167,7 +167,7 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
                 }
             }
 
-            if !ipv6Address.isEmpty {
+            if autoRoute || !ipv6Address.isEmpty {
                 let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
                 ipv6Settings.includedRoutes = ipv6Routes
                 ipv6Settings.excludedRoutes = ipv6ExcludeRoutes
