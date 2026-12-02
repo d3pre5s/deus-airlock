@@ -38,7 +38,13 @@ def build_payload(test, root):
                CURRENT_PROJECT_VERSION="17")
     subprocess.run([matches[0]["shellPath"], "-c", matches[0]["shellScript"]],
                    env=env, check=True, timeout=15)
-    return root / "export" / resources / "AirlockCLI"
+    output_prefix = "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/"
+    bundle = root / "export" / resources / "AirlockCLI"
+    generated_paths = {output_prefix + str(path.relative_to(bundle.parent))
+                       for path in (bundle, *bundle.rglob("*"))}
+    test.assertEqual(set(matches[0]["outputPaths"]), generated_paths,
+                     "Xcode's script sandbox needs each generated path declared")
+    return bundle
 
 
 class Services:

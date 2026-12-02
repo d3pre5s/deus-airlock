@@ -40,9 +40,29 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
         let systemProxyEnabled = prefs.systemProxyEnabled
 
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
-        if options.getAutoRoute() {
-            settings.mtu = NSNumber(value: options.getMTU())
+        settings.mtu = NSNumber(value: options.getMTU())
 
+        var ipv4Address: [String] = []
+        var ipv4Mask: [String] = []
+        var ipv4AddressPrefixes: [LibboxRoutePrefix] = []
+        let ipv4AddressIterator = options.getInet4Address()!
+        while ipv4AddressIterator.hasNext() {
+            let ipv4Prefix = ipv4AddressIterator.next()!
+            ipv4Address.append(ipv4Prefix.address())
+            ipv4Mask.append(ipv4Prefix.mask())
+            ipv4AddressPrefixes.append(ipv4Prefix)
+        }
+
+        var ipv6Address: [String] = []
+        var ipv6Prefixes: [NSNumber] = []
+        let ipv6AddressIterator = options.getInet6Address()!
+        while ipv6AddressIterator.hasNext() {
+            let ipv6Prefix = ipv6AddressIterator.next()!
+            ipv6Address.append(ipv6Prefix.address())
+            ipv6Prefixes.append(NSNumber(value: ipv6Prefix.prefix()))
+        }
+
+        if options.getAutoRoute() {
             var dnsSettings: NEDNSSettings?
             if options.getDNSMode()!.value != LibboxDNSModeDisabled {
                 let dnsServerIterator = try options.getDNSServerAddress()
@@ -53,15 +73,6 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
                 if !dnsServers.isEmpty {
                     dnsSettings = NEDNSSettings(servers: dnsServers)
                 }
-            }
-
-            var ipv4Address: [String] = []
-            var ipv4Mask: [String] = []
-            let ipv4AddressIterator = options.getInet4Address()!
-            while ipv4AddressIterator.hasNext() {
-                let ipv4Prefix = ipv4AddressIterator.next()!
-                ipv4Address.append(ipv4Prefix.address())
-                ipv4Mask.append(ipv4Prefix.mask())
             }
 
             let ipv4Settings = NEIPv4Settings(addresses: ipv4Address, subnetMasks: ipv4Mask)
@@ -111,14 +122,6 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
             ipv4Settings.excludedRoutes = ipv4ExcludeRoutes
             settings.ipv4Settings = ipv4Settings
 
-            var ipv6Address: [String] = []
-            var ipv6Prefixes: [NSNumber] = []
-            let ipv6AddressIterator = options.getInet6Address()!
-            while ipv6AddressIterator.hasNext() {
-                let ipv6Prefix = ipv6AddressIterator.next()!
-                ipv6Address.append(ipv6Prefix.address())
-                ipv6Prefixes.append(NSNumber(value: ipv6Prefix.prefix()))
-            }
             let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
             var ipv6Routes: [NEIPv6Route] = []
             var ipv6ExcludeRoutes: [NEIPv6Route] = []
@@ -168,6 +171,32 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
                 dnsSettings?.matchDomainsNoSearch = true
             }
             settings.dnsSettings = dnsSettings
+        } else {
+            if !ipv4Address.isEmpty {
+                let ipv4Settings = NEIPv4Settings(addresses: ipv4Address, subnetMasks: ipv4Mask)
+                var ipv4Routes: [NEIPv4Route] = []
+                for ipv4Prefix in ipv4AddressPrefixes where ipv4Prefix.prefix() < 32 {
+                    var address = in_addr()
+                    var mask = in_addr()
+                    if inet_pton(AF_INET, ipv4Prefix.address(), &address) == 1,
+                       inet_pton(AF_INET, ipv4Prefix.mask(), &mask) == 1
+                    {
+                        var maskedAddress = in_addr(s_addr: address.s_addr & mask.s_addr)
+                        withUnsafeTemporaryAllocation(of: CChar.self, capacity: Int(INET_ADDRSTRLEN)) { buffer in
+                            if let baseAddress = buffer.baseAddress,
+                               inet_ntop(AF_INET, &maskedAddress, baseAddress, socklen_t(INET_ADDRSTRLEN)) != nil
+                            {
+                                ipv4Routes.append(NEIPv4Route(destinationAddress: String(cString: baseAddress), subnetMask: ipv4Prefix.mask()))
+                            }
+                        }
+                    }
+                }
+                ipv4Settings.includedRoutes = ipv4Routes
+                settings.ipv4Settings = ipv4Settings
+            }
+            if !ipv6Address.isEmpty {
+                settings.ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
+            }
         }
 
         if options.isHTTPProxyEnabled() {
